@@ -1,6 +1,6 @@
 import { getSheetData } from "../../shared/lib/get-events.js";
 import { fuzzySearch } from "../../shared/lib/fuzzy-search-events.js";
-import { renderEventPage } from "../../shared/lib/render.js";
+import { isPastEvent, renderEventPage } from "../../shared/lib/render.js";
 
 const sheetIdLegacy = typeof process !== "undefined" ? process.env?.GOOGLE_SHEET_ID_LEGACY : undefined;
 const sheetGidLegacy = typeof process !== "undefined" ? process.env?.ALL_EVENTS_GOOGLE_SHEET_GID_LEGACY : undefined;
@@ -55,7 +55,8 @@ export default async function handler(req) {
 
   let html = await (await fetch(`${url.origin}/index.html`)).text();
 
-  html = renderEventPage(eventData, html, url.origin);
+  const now = new Date();
+  html = renderEventPage(eventData, html, url.origin, now);
 
   // Set cache headers based on event date
   // max-age: time in seconds the browser can cache the response
@@ -63,24 +64,24 @@ export default async function handler(req) {
   // stale-while-revalidate: time in seconds the CDN can serve a stale response while it revalidates it in the background
 
   const day = 60 * 60 * 24;
+  const pastEvent = isPastEvent(eventData, now);
   // For past events: cache for 7 days in browser, 60 days in CDN
   let cacheControl = `public, max-age=${day * 7}, s-maxage=${day * 60}, stale-while-revalidate=${day}, stale-if-error=${day}`;
-  if (eventData) {
-    const eventDate = new Date(eventData.date);
-    const now = new Date();
-    if (eventDate > now) {
-      let maxAge = day;
-      if (eventLegacyData == eventData) maxAge = 5;
-      cacheControl = `public, max-age=${maxAge}, s-maxage=${maxAge * 2}, stale-while-revalidate=${maxAge * 3}, stale-if-error=${maxAge * 7}`;
-    }
+  if (!pastEvent) {
+    let maxAge = day;
+    if (eventLegacyData == eventData) maxAge = 5;
+    cacheControl = `public, max-age=${maxAge}, s-maxage=${maxAge * 2}, stale-while-revalidate=${maxAge * 3}, stale-if-error=${maxAge * 7}`;
   }
 
-  return new Response(html, {
-    headers: {
-      "Content-Type": "text/html",
-      "Cache-Control": cacheControl,
-    },
-  });
+  const headers = {
+    "Content-Type": "text/html",
+    "Cache-Control": cacheControl,
+  };
+  if (pastEvent) {
+    headers["X-Robots-Tag"] = "noindex, follow";
+  }
+
+  return new Response(html, { headers });
 }
 
 export const config = {

@@ -256,14 +256,18 @@ export function renderTimePage(when, events, templateHtml, origin) {
   return html;
 }
 
+export function isPastEvent(eventData, now = new Date()) {
+  return formatLocalDate(new Date(eventData.startsAt)) < formatLocalDate(now);
+}
+
 /**
  * Render the Event Page HTML
  */
-export function renderEventPage(eventData, templateHtml, origin) {
+export function renderEventPage(eventData, templateHtml, origin, now = new Date()) {
   let html = templateHtml;
 
   if (eventData) {
-    const isPastEvent = formatLocalDate(new Date(eventData.startsAt)) < formatLocalDate(new Date());
+    const pastEvent = isPastEvent(eventData, now);
     const previewImageUrl = getGoogleDriveImagesPreview(eventData.images, appConfig.ogImageWidth);
     const contentMeta = /*html*/ `
       <title>${escapeHtml(eventData.title)}</title>
@@ -284,6 +288,7 @@ export function renderEventPage(eventData, templateHtml, origin) {
       <meta property="og:url" content="${getEventUrl(eventData.slug, origin)}" />
       <meta property="og:site_name" content="TRASLA EVENTOS" />
       <meta property="og:locale" content="es-AR" />
+      ${pastEvent ? '<meta name="robots" content="noindex, follow" />' : ''}
     `;
 
     const contentMetaRegex = /<!-- START CONTENT_METADATA_BLOCK -->[\s\S]*?<!-- END CONTENT_METADATA_BLOCK -->/;
@@ -304,7 +309,7 @@ export function renderEventPage(eventData, templateHtml, origin) {
     );
 
     const eventEntry = renderEventEntry(eventData, { origin, firstImageEager: true });
-    const pastEventMessage = isPastEvent ? "\n<p>Evento finalizado</p>" : "";
+    const pastEventMessage = pastEvent ? "\n<p>Evento finalizado</p>" : "";
 
     html = html.replace(
       /(?<openTag><event-entries[^>]*>).*?(?<closeTag><\/event-entries>)/is,
