@@ -108,21 +108,40 @@
   import { getSheetData } from "/lib/get-events.js";
   const SHEET_ID_PUBLIC_API = "18lo82wtHkR4qUEvEl5XeWIKbCSNxN_bgJwmDHRUXSog";
   const SHEET_GID_TODAY_EVENTS = "731459943"; // From public sheet
-  // Set title from URL param "title"
+  // Rows that describe the day itself, not an event, so they are never poster images.
+  const DAY_ROW_IDS = ["today", "tomorrow"];
+  // Set title from URL param "title", or render the date from URL param "date"
   const searchParams = new URLSearchParams(window.location.search);
-  if (searchParams.has("title")) {
-    document.querySelector('[part="title"]').textContent = searchParams.get("title");
-  } else {
-    // Set title to today's date in format "DD MMM" in uppercase, e.g. "05 JUL"
-    const today = new Date();
-    const options = { day: "2-digit", month: "short" };
-    const [day, month] = today.toLocaleDateString("es-AR", options).split("-");
-    document.querySelector('[part="title"]').innerHTML = `${day} <br /> ${month.toUpperCase()}`;
+  const titleElement = document.querySelector('[part="title"]');
+
+  // "2026-11-01" read at local noon, so the day cannot shift with the timezone.
+  function parseDateParam(value) {
+    const parsed = new Date(`${value}T12:00:00`);
+    return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
   }
 
+  // Same format the no-param default uses: "01" over "NOV".
+  function renderDateTitle(date) {
+    const options = { day: "2-digit", month: "short" };
+    const [day, month] = date.toLocaleDateString("es-AR", options).split("-");
+    return `${day} <br /> ${month.toUpperCase()}`;
+  }
+
+  if (searchParams.has("title")) {
+    titleElement.textContent = searchParams.get("title");
+  } else {
+    // Set title to the "date" param, or to today in format "DD MMM", e.g. "05 JUL"
+    titleElement.innerHTML = renderDateTitle(
+      searchParams.has("date") ? parseDateParam(searchParams.get("date")) : new Date()
+    );
+  }
+
+  // "gid" picks which public tab feeds the poster; today's tab by default.
+  const sheetGid = searchParams.get("gid") || SHEET_GID_TODAY_EVENTS;
+
   // Fill today's event images
-  const todayEvents = await getSheetData(SHEET_ID_PUBLIC_API, SHEET_GID_TODAY_EVENTS);
-  for (const event of todayEvents.filter((e) => !e.hidden && e.image_download_url && e.id != "today")) {
+  const sheetEvents = await getSheetData(SHEET_ID_PUBLIC_API, sheetGid);
+  for (const event of sheetEvents.filter((e) => !e.hidden && e.image_download_url && !DAY_ROW_IDS.includes(e.id))) {
     const img = document.createElement("img");
     img.src = event.image_download_url;
     document.querySelector("main").appendChild(img);
