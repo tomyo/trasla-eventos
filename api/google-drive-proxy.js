@@ -87,8 +87,11 @@ export default async function handler(req) {
     const headers = {
       "Content-Type": contentType,
 
-      // 🔥 critical fix for Instagram
-      "Cache-Control": "public, max-age=31536000, immutable",
+      // Cachebusting must stay possible: a poisoned edge entry (e.g. a PNG
+      // served before the JPEG fix) must be evictable, and Meta's fetcher
+      // caches by URL — immutable URLs can never heal. One hour is plenty
+      // for CDN offload; Google is the origin and re-encodes per fetch.
+      "Cache-Control": "public, max-age=3600",
 
       // optional
       "Access-Control-Allow-Origin": "*",
