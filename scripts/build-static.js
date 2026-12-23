@@ -44,6 +44,7 @@ const DIRS_TO_OMIT_IN_COPY = ["node_modules", "tests", "scripts", "dist", "api",
 const OMIT_NAMES_STARTING_WITH = ["."];
 
 const isFastMode = process.argv.includes("--fast");
+const EVENT_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 async function exportApiData() {
   const DATA_DIR = path.join(distDir, "data");
@@ -52,19 +53,19 @@ async function exportApiData() {
 
   await fs.mkdir(DATA_DIR, { recursive: true });
 
-  const hasCache =
-    (await fs
-      .access(CACHE_UPCOMING_PATH)
-      .then(() => true)
-      .catch(() => false)) &&
-    (await fs
-      .access(CACHE_ALL_PATH)
-      .then(() => true)
-      .catch(() => false));
+  const cacheCutoff = Date.now() - EVENT_CACHE_MAX_AGE_MS;
+  const hasFreshCache = isFastMode && (await Promise.all(
+    [CACHE_UPCOMING_PATH, CACHE_ALL_PATH].map(async (file) => {
+      const stats = await fs.stat(file).catch((err) => {
+        if (err.code !== "ENOENT") throw err;
+      });
+      return stats?.mtimeMs > cacheCutoff;
+    }),
+  )).every(Boolean);
 
   let upcomingEvents, events;
 
-  if (isFastMode && hasCache) {
+  if (hasFreshCache) {
     console.log("⚡ Fast mode: Loading events from cache...");
     upcomingEvents = JSON.parse(await fs.readFile(CACHE_UPCOMING_PATH, "utf-8"));
     events = JSON.parse(await fs.readFile(CACHE_ALL_PATH, "utf-8"));
@@ -72,13 +73,16 @@ async function exportApiData() {
     console.log("Fetching events data for static API export...");
     upcomingEvents = await getUpcomingEventsPublicSheetData();
     events = await getAllEventsPublicSheetData();
-    await fs.writeFile(CACHE_UPCOMING_PATH, JSON.stringify(upcomingEvents), "utf-8");
-    await fs.writeFile(CACHE_ALL_PATH, JSON.stringify(events), "utf-8");
-    console.log("✅ Static API endpoints generated in /data.");
   }
 
   if (!upcomingEvents?.length || !events?.length) {
     throw new Error(`Failed to load events. Upcoming: ${upcomingEvents?.length}, All: ${events?.length}`);
+  }
+
+  if (!hasFreshCache) {
+    await fs.writeFile(CACHE_UPCOMING_PATH, JSON.stringify(upcomingEvents), "utf-8");
+    await fs.writeFile(CACHE_ALL_PATH, JSON.stringify(events), "utf-8");
+    console.log("✅ Static API endpoints generated in /data.");
   }
 
   console.log(`✅ ${upcomingEvents.length} upcoming events ready.`);
