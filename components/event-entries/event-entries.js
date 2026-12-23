@@ -26,8 +26,16 @@ customElements.define(
     constructor() {
       super().attachShadow({ mode: "open" }).innerHTML = /*html*/ `
         <style>
-          [hidden]{
+          [hidden] {
             display: none !important;
+          }
+          slot[date] {
+            display: flex;
+            flex-flow: row wrap;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 2rem;
+            max-width: 100%;
           }
         </style>
         <slot name="loading" part="loading">
@@ -38,11 +46,9 @@ customElements.define(
 
       this.root = this.shadowRoot ? this.shadowRoot : this;
       this.loadingSlot = this.root.querySelector("slot[name='loading']");
-      this.defaultSlot = this.root.querySelector("slot:not([name])");
       this.dates = []; // Store dates (YYYY-MM-DD) present in the slotted events
 
-      // Consume eventEntry elements via slotchange event
-      this.defaultSlot.addEventListener("slotchange", this);
+      this.root.addEventListener("slotchange", this);
       // Observe attribute changes on eventEntry elements to update visibility of date groups
       this.dateGroupsVisibilityObserver = new MutationObserver((mutations) =>
         this.updateDateGroupsVisibility(mutations.map((mutation) => mutation.target.slot).filter(Boolean)),
@@ -50,7 +56,12 @@ customElements.define(
     }
 
     handleEvent(event) {
-      if (event.type !== "slotchange") return;
+      if (event.type !== "slotchange" || event.target === this.loadingSlot) return;
+      const date = event.target.getAttribute("date");
+      if (date) {
+        this.updateDateGroupsVisibility([date]);
+        return;
+      }
       this.loadingSlot.hidden = true;
 
       for (const eventEntry of event.target.assignedElements({ flatten: true })) {
@@ -78,7 +89,7 @@ customElements.define(
             <time date="${date}" part="date-label">
               ${formatDateForTimeEntry(date)}
             </time>
-            <slot date="${date}" name="${date}"></slot>
+            <slot date="${date}" name="${date}" hidden></slot>
           `;
         this.root.appendChild(template.content.cloneNode(true));
       }
@@ -97,7 +108,7 @@ customElements.define(
     }
 
     /**
-     * Updates the visibility of the time entries based on the visibility of the events
+     * Hides the date label and slot together so empty groups leave no gap.
      * @param {string[]} dates - The dates to update
      */
     updateDateGroupsVisibility(dates) {
@@ -105,6 +116,7 @@ customElements.define(
         const timeEntry = this.root.querySelector(`time[date="${date}"]`);
         const visibleEventInGroup = this.querySelector(`[slot="${date}"]:not([hidden]):not([excluded])`);
         timeEntry.hidden = !visibleEventInGroup;
+        timeEntry.nextElementSibling.hidden = timeEntry.hidden;
       });
     }
 

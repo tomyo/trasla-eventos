@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Event entries layout regression test</title>
+<link rel="stylesheet" href="/base.css" />
+<link rel="stylesheet" href="/components/event-entry/event-entry.css" />
+<style>
+  #eventos { width: 750px; }
+  event-entry { width: 320px; }
+</style>
+<section id="eventos">
+  <events-filter>
+    <event-entries>
+      <event-entry class="card" date="2026-12-23">First</event-entry>
+      <event-entry class="card" date="2026-12-23">Second</event-entry>
+      <event-entry class="card" date="2026-12-23">Third</event-entry>
+      <event-entry class="card" date="2026-12-24">Next date</event-entry>
+    </event-entries>
+  </events-filter>
+</section>
+<pre id="result">Running...</pre>
+<script type="module">
+  import "/components/event-entries/event-entries.js";
+
+  const list = document.querySelector("event-entries");
+  const [first, second, third, nextDate] = list.children;
+  const settle = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  const top = (element) => element.getBoundingClientRect().top;
+  const assert = (condition, message) => {
+    if (!condition) throw new Error(message);
+  };
+
+  try {
+    await settle();
+    const [slot, nextSlot] = list.shadowRoot.querySelectorAll("slot[date]");
+    const label = list.shadowRoot.querySelector("time");
+    assert(slot.parentNode === list.shadowRoot && getComputedStyle(slot).display === "flex", "Date slot is not the flex container");
+    assert(top(first) === top(second), "Same-date cards do not share a desktop row");
+    assert(top(third) > top(second), "Cards do not wrap within the date group");
+    assert(nextDate.assignedSlot === nextSlot && top(nextDate) > top(third), "Dates do not stay separate");
+
+    document.querySelector("#eventos").style.width = "360px";
+    assert(top(second) > top(first), "Cards do not stack at mobile width");
+
+    first.hidden = true;
+    second.setAttribute("excluded", "");
+    third.remove();
+    await settle();
+    assert(!label.getClientRects().length && !slot.getClientRects().length, "Empty date group takes up space");
+    assert(nextDate.getClientRects().length, "Hiding one date hides another");
+
+    first.hidden = false;
+    await settle();
+    assert(label.getClientRects().length && first.getClientRects().length, "Date group does not reappear");
+
+    first.remove();
+    await settle();
+    assert(!label.getClientRects().length && !slot.getClientRects().length, "Removing the last visible card leaves a gap");
+    document.querySelector("#result").textContent = "PASS";
+  } catch (error) {
+    document.querySelector("#result").textContent = `FAIL: ${error.message}`;
+    throw error;
+  }
+</script>
