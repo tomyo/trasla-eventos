@@ -28,3 +28,22 @@ Goal: document the existing public JSON events API accurately (implementation-de
 ## Contract notes to record, not fix
 
 Presence-only params; `phone` string|number; `""` key artifact; missing CORS on `/api/v1/events`; 500 leaks internal error message; handler doesn't restrict HTTP methods; Vercel rewrites the default cache header; one slug without separator hyphen; nothing in code guarantees all keys (rows shorter than headers yield dropped keys), though every live record has all 23.
+
+## Status — COMPLETE (2026-12-26)
+
+Shipped in commit `948dec1` ("docs: OpenAPI 3.1 spec for the public JSON events API", 7 files, +805/−2, tree clean). Gate ledger: `GATES.md: 8 gates — ALL MET`.
+
+Evidence:
+- G1/G2: `openapi verification passed` + `contract verification passed` (`scripts/verify-openapi.mjs`).
+- G3: `live verification passed (64 upcoming, 5173 all, snapshots validated)` — every production record validated against the spec's own schema facets.
+- G4 docs, G5 tests (`pass 18 / fail 0`), G6 build (`dist/openapi.yaml` present), G7 clean tree: all passed; stamps recorded in GATES.md.
+- Build-time `legacy.css`/`publicar-evento/legacy.css` formatter drift was reverted to keep the commit scoped; expect those diffs to reappear on any local `npm run build`.
+
+Open item (only remaining step): `/openapi.yaml` and the new README/llms.txt go live on the next production deploy. After deploy, verify once:
+
+```sh
+node scripts/verify-openapi.mjs --live   # unchanged pass expected
+curl -sI https://eventos.trasla.com.ar/openapi.yaml   # expect 200, application/yaml or text/plain
+```
+
+Unresolved contract gaps (documented as-is in openapi.yaml, deliberately not "fixed"): no CORS headers on `/api/v1/events` (use `/data/*.json` snapshots); 500 bodies leak the internal error message; handler doesn't restrict HTTP methods (GET documented only); Vercel exposes only `cache-control: public` to clients for the default branch; code does not guarantee all 23 keys on short sheet rows (all live records have them — consumers should still read defensively).
