@@ -39,11 +39,6 @@ Evidence:
 - G4 docs, G5 tests (`pass 18 / fail 0`), G6 build (`dist/openapi.yaml` present), G7 clean tree: all passed; stamps recorded in GATES.md.
 - Build-time `legacy.css`/`publicar-evento/legacy.css` formatter drift was reverted to keep the commit scoped; expect those diffs to reappear on any local `npm run build`.
 
-Open item (only remaining step): `/openapi.yaml` and the new README/llms.txt go live on the next production deploy. After deploy, verify once:
-
-```sh
-node scripts/verify-openapi.mjs --live   # unchanged pass expected
-curl -sI https://eventos.trasla.com.ar/openapi.yaml   # expect 200, application/yaml or text/plain
-```
+Open item — DONE (2026-12-26, post-deploy verified): pushed via SSH (`ad7e02d..3ab474c main -> main`; HTTPS push fails — gh token expired, use SSH). Production serves `GET /openapi.yaml` → 200, `text/yaml; charset=utf-8`, `access-control-allow-origin: *`. `verify-openapi.mjs --live` passed (64 upcoming, 5173 all, snapshots validated); `/llms.txt` links the spec. Task fully closed.
 
 Unresolved contract gaps (documented as-is in openapi.yaml, deliberately not "fixed"): no CORS headers on `/api/v1/events` (use `/data/*.json` snapshots); 500 bodies leak the internal error message; handler doesn't restrict HTTP methods (GET documented only); Vercel exposes only `cache-control: public` to clients for the default branch; code does not guarantee all 23 keys on short sheet rows (all live records have them — consumers should still read defensively).
