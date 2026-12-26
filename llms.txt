@@ -10,6 +10,8 @@ TRASLA EVENTOS es una agenda abierta de eventos que funciona como infraestructur
 - [¿Qué es Trasla Eventos?](https://eventos.trasla.com.ar/que-es-trasla-eventos): Conoce más sobre la plataforma y cómo funciona.
 - [Cargar Evento](https://eventos.trasla.com.ar/publicar-evento/): Formulario para publicar tu evento de forma gratuita.
 - [Base de Datos Abierta](https://docs.google.com/spreadsheets/d/18lo82wtHkR4qUEvEl5XeWIKbCSNxN_bgJwmDHRUXSog/): Acceso a la hoja de cálculo pública de los eventos.
+- [API JSON](https://eventos.trasla.com.ar/api/v1/events): Colección JSON de eventos próximos (`?includePast` suma eventos pasados; `?forceFresh` evita la caché). Especificación completa: [openapi.yaml](https://eventos.trasla.com.ar/openapi.yaml).
+- [Snapshot estático](https://eventos.trasla.com.ar/data/events.json): Mismo array, exportado en cada deploy, con CORS abierto (`Access-Control-Allow-Origin: *`). Variante completa: [events-all.json](https://eventos.trasla.com.ar/data/events-all.json).
 
 ## Eventos por Fecha
 

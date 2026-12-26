@@ -1,0 +1,402 @@
+openapi: 3.1.0
+info:
+  title: Trasla Eventos JSON API
+  summary: Public JSON feed of events for the Traslasierra events agenda.
+  description: |
+    JSON data API for [Trasla Eventos](https://eventos.trasla.com.ar/), an open agenda of
+    social, cultural and community events for the Valle de Traslasierra (Córdoba, Argentina)
+    and surroundings.
+
+    Data originates from a public
+    [Google Sheet](https://docs.google.com/spreadsheets/d/18lo82wtHkR4qUEvEl5XeWIKbCSNxN_bgJwmDHRUXSog/)
+    and is exposed as an array of event objects. The response shape follows the public
+    spreadsheet's column headers.
+
+    **Scope of this document** — it covers the JSON operations only:
+
+    - `GET /api/v1/events` — the structured JSON collection endpoint (primary).
+    - `GET /data/events.json` and `GET /data/events-all.json` — build-time static snapshots
+      of the same event arrays, published as plain files with CORS enabled.
+
+    **Not JSON endpoints (intentionally not documented as operations):** the pages
+    `/e/{slug}` (per-event HTML rendering), `/eventos-hoy/`, `/eventos-esta-semana/`,
+    `/eventos-este-mes/` and `/lugar/{locality}/` serve HTML. There is **no single-event
+    JSON endpoint**; every JSON response is the full collection.
+
+    **Contract notes (documented as-is):**
+
+    - `includePast` and `forceFresh` are **presence-only** query parameters: their value is
+      ignored, and their mere presence activates the behavior (`includePast=false` still
+      includes past events; only omitting the parameter entirely gives the default).
+    - The `phone` field can be a string or a number, depending on how the cell was entered
+      in the source sheet.
+    - Every event object contains a key named `""` (empty string) whose value is always
+      `""` — an artifact of an empty trailing column in the source sheet. Consumers must
+      tolerate and ignore it.
+    - `GET /api/v1/events` sends no CORS headers, so cross-origin browser reads are blocked
+      by the browser same-origin policy; the `/data/*.json` snapshots do send
+      `Access-Control-Allow-Origin: *`.
+    - Server errors return HTTP 500 with the internal error message in the body.
+  version: 1.0.0
+servers:
+  - url: https://eventos.trasla.com.ar
+    description: Production (Vercel)
+tags:
+  - name: events
+    description: The live JSON events collection.
+  - name: snapshots
+    description: Build-time static JSON snapshots of the same data, with CORS enabled.
+paths:
+  /api/v1/events:
+    get:
+      tags:
+        - events
+      operationId: listEvents
+      summary: List events (upcoming by default)
+      description: |
+        Returns the events collection as a JSON array, ordered by `startsAt` ascending.
+
+        By default the source sheet contains only upcoming events. The `includePast`
+        parameter switches the source to the all-events sheet, which also contains past
+        events (about 5,100 records vs ~60 upcoming).
+
+        Cache semantics: responses are cached at the CDN edge with
+        `public, s-maxage=300, stale-while-revalidate=2700` (Vercel consumes these
+        directives for its edge cache; the client-visible header typically reads
+        `public`). `forceFresh` sends `Cache-Control: no-store` instead, requesting an
+        uncached response.
+      parameters:
+        - name: includePast
+          in: query
+          required: false
+          allowEmptyValue: true
+          description: >
+            Presence-only flag: include past events by switching to the all-events
+            source. The value is ignored — its mere presence activates the behavior
+            (e.g. `?includePast=false` also includes past events; only omitting the
+            parameter gives upcoming events only).
+          schema:
+            type: boolean
+            default: false
+        - name: forceFresh
+          in: query
+          required: false
+          allowEmptyValue: true
+          description: >
+            Presence-only flag: respond with `Cache-Control: no-store` so intermediaries
+            do not serve a cached copy. The value is ignored — its mere presence
+            activates the behavior.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: The events collection (possibly empty).
+          headers:
+            Cache-Control:
+              description: >
+                `no-store` when `forceFresh` is present; otherwise
+                `public, s-maxage=300, stale-while-revalidate=2700` (the CDN may expose
+                only the `public` directive to clients while applying the rest itself).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Event'
+              examples:
+                upcoming:
+                  summary: Default response — upcoming events (truncated to one record)
+                  value:
+                    - id: 30de8e14-532f-4962-adcd-555aad9aa921
+                      updatedAt: '2026-11-21T05:46:57.000Z'
+                      startsAt: '2027-04-20T23:00:00.000Z'
+                      endsAt: ''
+                      activity: Evento
+                      province: Córdoba
+                      locality: Travesia
+                      title: Felipe Barrozo
+                      description: >-
+                        Show re electrico con la apertura de @gonzalocarrea_armonica y su
+                        banda GATO BIZCO puro blues del bueno!
+                      phone: 1140472661
+                      place: El Chulengo
+                      images: 'https://drive.google.com/uc?id=14KfblVa7x_69mzidLvvb52RogP1T3iTq'
+                      location: 'https://maps.app.goo.gl/2RWQEQdtnc43tEBz7'
+                      instagram: el_chulengo_travesia
+                      spotify: ''
+                      youtube: ''
+                      form: ''
+                      tickets: ''
+                      link: 'https://www.instagram.com/p/DJhOh9gRTo9/'
+                      slug: felipe-barrozo-30de8e14
+                      linkToEvent: 'https://eventos.trasla.com.ar/e/felipe-barrozo-30de8e14'
+                      shareRideDestination: 'Travesia, San Javier, Córdoba'
+                      '': ''
+                withPhoneAsString:
+                  summary: The same schema — note `phone` as a string and empty optional fields
+                  value:
+                    - id: 9c65116b-02a0-4a03-b47a-82db8d0dde8a
+                      updatedAt: '2026-11-21T05:37:37.000Z'
+                      startsAt: '2027-05-01T03:00:00.000Z'
+                      endsAt: ''
+                      activity: Evento
+                      province: Córdoba
+                      locality: San Javier y Yacanto
+                      title: Agenda Bienestar Mayo
+                      description: >-
+                        Agenda Bienestar MAYO #bienestar #sanjavier #sanjavierbienestar
+                      phone: ''
+                      place: ''
+                      images: >-
+                        https://drive.google.com/uc?id=1hSHsoaDkMOfRdPTzqrxBlChLjnyZIg0g,
+                        https://drive.google.com/uc?id=1-zDkL3HDzgNhW-uBFB4XTmsUM927g9lr
+                      location: ''
+                      instagram: ''
+                      spotify: ''
+                      youtube: ''
+                      form: ''
+                      tickets: ''
+                      link: 'https://www.instagram.com/p/DJhOh9gRTo9/'
+                      slug: agenda-bienestar-mayo-9c65116b
+                      linkToEvent: 'https://eventos.trasla.com.ar/e/agenda-bienestar-mayo-9c65116b'
+                      shareRideDestination: 'San Javier y Yacanto, San Javier, Córdoba'
+                      '': ''
+        '500':
+          description: >
+            Fetching or parsing the source sheet failed (e.g. the upstream Google Sheets
+            response could not be read). The body carries the internal error message.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Cannot read properties of null (reading '0')
+
+  /data/events.json:
+    get:
+      tags:
+        - snapshots
+      operationId: getEventsSnapshot
+      summary: Static snapshot of upcoming events (build-time)
+      description: |
+        Plain static file exported at build time from the upcoming-events source (the
+        same array the default `/api/v1/events` returns at build time). It is refreshed
+        only when the site is redeployed, not per request.
+
+        Unlike `/api/v1/events`, this route is served with
+        `Access-Control-Allow-Origin: *`, which makes it the CORS-friendly way to read
+        the data from other origins.
+      responses:
+        '200':
+          description: The upcoming events snapshot (same event array shape).
+          headers:
+            Cache-Control:
+              description: '`public, s-maxage=3600, stale-while-revalidate=7200` (set in vercel.json).'
+              schema:
+                type: string
+            Access-Control-Allow-Origin:
+              description: Always `*`.
+              schema:
+                type: string
+                const: '*'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Event'
+
+  /data/events-all.json:
+    get:
+      tags:
+        - snapshots
+      operationId: getEventsAllSnapshot
+      summary: Static snapshot of all events, including past (build-time)
+      description: |
+        Plain static file exported at build time from the all-events source (the same
+        array `/api/v1/events?includePast` returns at build time, past events included).
+        Refreshed only on redeployment. Served with `Access-Control-Allow-Origin: *`.
+      responses:
+        '200':
+          description: The all-events snapshot (same event array shape).
+          headers:
+            Cache-Control:
+              description: '`public, s-maxage=3600, stale-while-revalidate=7200` (set in vercel.json).'
+              schema:
+                type: string
+            Access-Control-Allow-Origin:
+              description: Always `*`.
+              schema:
+                type: string
+                const: '*'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Event'
+
+components:
+  schemas:
+    Event:
+      type: object
+      description: >
+        One event, keyed by the public spreadsheet's column headers. All 22 keys listed
+        here were present on every record observed in production; because objects are
+        built row-by-row from the sheet, a missing or shortened column would omit its
+        key, so consumers should treat absent keys defensively.
+      additionalProperties: false
+      required:
+        - id
+        - updatedAt
+        - startsAt
+        - endsAt
+        - activity
+        - province
+        - locality
+        - title
+        - description
+        - phone
+        - place
+        - images
+        - location
+        - instagram
+        - spotify
+        - youtube
+        - form
+        - tickets
+        - link
+        - slug
+        - linkToEvent
+        - shareRideDestination
+        - ''
+      properties:
+        id:
+          type: string
+          description: Stable unique identifier (UUID, lowercase).
+          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+          examples:
+            - 30de8e14-532f-4962-adcd-555aad9aa921
+        updatedAt:
+          type: string
+          description: When the event was last edited in the source sheet (ISO 8601, UTC).
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$'
+          examples:
+            - '2026-11-21T05:46:57.000Z'
+        startsAt:
+          type: string
+          description: >
+            Event start as an ISO 8601 UTC instant. The sheet's local time
+            (America/Argentina/Cordoba, UTC−3) is already converted to UTC.
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$'
+          examples:
+            - '2027-04-20T23:00:00.000Z'
+        endsAt:
+          type: string
+          description: >
+            Event end as an ISO 8601 UTC instant, or the empty string when the source
+            sheet has no end time.
+          anyOf:
+            - pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$'
+              examples:
+                - '2027-02-21T23:00:00.000Z'
+            - type: string
+              const: ''
+        activity:
+          type: string
+          description: >
+            Kind of activity, as entered in the sheet. Values observed in production:
+            Evento, Taller, Charla, Convocatoria (not enforced by the implementation).
+          examples:
+            - Evento
+        province:
+          type: string
+          description: Province name; rarely the empty string in practice.
+          examples:
+            - Córdoba
+        locality:
+          type: string
+          description: Locality (town) name, e.g. Nono, Mina Clavero, Merlo.
+          examples:
+            - Travesia
+        title:
+          type: string
+          description: Event title.
+          examples:
+            - Felipe Barrozo
+        description:
+          type: string
+          description: >
+            Free-text description, typically social-network style (may contain
+            newlines, emoji and hashtags); empty string when absent.
+        phone:
+          oneOf:
+            - type: string
+            - type: number
+          description: >
+            Contact phone as entered in the sheet — a string when the cell holds text
+            and a number when it holds digits only. May be an empty string.
+        place:
+          type: string
+          description: Venue name; empty string when absent.
+        images:
+          type: string
+          description: >
+            Comma-separated Google Drive image URLs
+            (`https://drive.google.com/uc?id=...`) in a single string; empty string
+            when there are none.
+        location:
+          type: string
+          description: Map link (e.g. Google Maps); empty string when absent.
+        instagram:
+          type: string
+          description: Instagram handle (without `@`); empty string when absent.
+        spotify:
+          type: string
+          description: Spotify URL; empty string when absent.
+        youtube:
+          type: string
+          description: YouTube URL; empty string when absent.
+        form:
+          type: string
+          description: Ticket/registration form URL; empty string when absent.
+        tickets:
+          type: string
+          description: Ticket sales URL; empty string when absent.
+        link:
+          type: string
+          description: Primary source link (usually the originating Instagram post).
+        slug:
+          type: string
+          description: >
+            URL slug of the event's HTML page: a slugified title followed by the first
+            8 hex characters of `id`. Lowercase letters, digits and hyphens only.
+          pattern: '^[a-z0-9-]+$'
+          examples:
+            - felipe-barrozo-30de8e14
+        linkToEvent:
+          type: string
+          description: Absolute URL of the event's HTML page (`https://eventos.trasla.com.ar/e/{slug}`).
+          examples:
+            - 'https://eventos.trasla.com.ar/e/felipe-barrozo-30de8e14'
+        shareRideDestination:
+          type: string
+          description: Destination string used to build shared-ride links ("locality, department, province").
+        '':
+          type: string
+          const: ''
+          description: >
+            Always the empty string. Artifact of an empty trailing column in the source
+            sheet; kept here because the key appears in every response object.
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: "Internal error message (not a sanitized public message)."

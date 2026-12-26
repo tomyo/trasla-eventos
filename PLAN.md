@@ -1,0 +1,30 @@
+# PLAN — OpenAPI documentation (solo)
+
+Goal: document the existing public JSON events API accurately (implementation-derived, no contract changes), serve the spec from the production static deployment, and leave discovery guidance.
+
+## Deliverables
+
+| item | artifact | gate |
+|------|----------|------|
+| OpenAPI 3.1 spec (root, copied to dist by build) | `openapi.yaml` | G1, G2, G3 |
+| Verifier (YAML parse via `yaml` devDep, no lockfile added) | `scripts/verify-openapi.mjs` | G1–G4 |
+| Usage/discovery docs | `README.md`, `llms.txt` | G4 |
+| Ledger | `GATES.md` | G0 |
+
+## Contract facts (verified from code + 5,237 live records, 2026-12-26)
+
+- `GET /api/v1/events` — `api/v1/events.js`, Vercel edge runtime; returns `JSON.stringify(getSheetData(...))`.
+- `includePast` / `forceFresh` are **presence-only** (`url.searchParams.has(...)`); the value is ignored — `includePast=false` still includes past events.
+- `includePast` switches source gid: all-events sheet (live: 5,173 records) vs upcoming sheet (live: 64).
+- `forceFresh` → `Cache-Control: no-store`; default → `public, s-maxage=300, stale-while-revalidate=2700`. Live: Vercel exposes only `cache-control: public` (it consumes s-maxage/SWR internally; `age`/`x-vercel-cache: STALE` observed). `no-store` passes through live.
+- Status codes: 200 `application/json` array; 500 `{"error": <message>}` (code-defined, `api/v1/events.js` catch).
+- No CORS headers on `/api/v1/events`; no method restriction in the handler (GET documented only).
+- Event object: 23 keys on every live record (22 named + the `""` artifact) — `id` (UUID), `updatedAt`/`startsAt`/`endsAt` (ISO 8601 UTC, `endsAt` may be `""`), `title`, `description`, `activity` (Evento/Taller/Charla/Convocatoria observed), `province` (may be `""`), `locality`, `phone` (string **or** number), `place`, `images` (comma-separated Drive URLs in one string), `location`, `instagram`, `spotify`, `youtube`, `form`, `tickets`, `link`, `slug` (lowercase, ends with 8 hex chars; 1 outlier lacks separator hyphen), `linkToEvent` (`https://eventos.trasla.com.ar/e/{slug}`), `shareRideDestination`, and `""` (always `""` — empty trailing sheet column).
+- `getSheetData` conversion rules (`api/shared/lib/get-events.js`): `true`/`false` strings → booleans, numeric cells pass through as numbers, `Date(y,m,d[,h[,m[,s]]])` cells → ISO string at UTC−3, values trimmed, all-empty rows dropped, rows keyed by sheet headers.
+- No single-event JSON endpoint: `/e/{slug}` and `/eventos-{when}/` (and `/lugar/{locality}/`) are HTML routes — excluded from operations.
+- Static snapshots `GET /data/events.json` (upcoming) and `GET /data/events-all.json` (all) — build-time exports (`scripts/build-static.js exportApiData`), live-verified: `application/json; charset=utf-8`, `Access-Control-Allow-Origin: *`, `Cache-Control: public, s-maxage=3600, stale-while-revalidate=7200`; same event array shape.
+- Deployment: `scripts/build-static.js` copies all root files (except `node_modules tests scripts dist api gas worktrees` and dot-files) into `dist/`, so a root `openapi.yaml` is served at `/openapi.yaml` with no `vercel.json` changes (catch-all gives it `Cache-Control: no-cache` — fine for a spec file).
+
+## Contract notes to record, not fix
+
+Presence-only params; `phone` string|number; `""` key artifact; missing CORS on `/api/v1/events`; 500 leaks internal error message; handler doesn't restrict HTTP methods; Vercel rewrites the default cache header; one slug without separator hyphen; nothing in code guarantees all keys (rows shorter than headers yield dropped keys), though every live record has all 23.
