@@ -4,7 +4,7 @@ Public agenda of events for the Valle de Traslasierra (Córdoba, Argentina): [ev
 
 ## Public JSON API
 
-The machine-readable data is documented in [`openapi.yaml`](openapi.yaml) (OpenAPI 3.1, also served at [https://eventos.trasla.com.ar/openapi.yaml](https://eventos.trasla.com.ar/openapi.yaml)). Browse it with Swagger UI at [https://eventos.trasla.com.ar/docs.html](https://eventos.trasla.com.ar/docs.html).
+The machine-readable data is documented in [`openapi.yaml`](openapi.yaml) (OpenAPI 3.1, also served at [https://eventos.trasla.com.ar/openapi.yaml](https://eventos.trasla.com.ar/openapi.yaml)). Browse it with Swagger UI at [https://eventos.trasla.com.ar/docs](https://eventos.trasla.com.ar/docs) (`docs.html`; Vercel serves it at `/docs`).
 
 ### Endpoints
 
