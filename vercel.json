@@ -12,14 +12,6 @@
   },
   "rewrites": [
     {
-      "source": "/api/docs",
-      "destination": "/docs.html"
-    },
-    {
-      "source": "/api/docs/",
-      "destination": "/docs.html"
-    },
-    {
       "source": "/admin",
       "destination": "/admin/"
     },
