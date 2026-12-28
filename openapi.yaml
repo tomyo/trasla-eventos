@@ -33,9 +33,13 @@ info:
     - Every event object contains a key named `""` (empty string) whose value is always
       `""` — an artifact of an empty trailing column in the source sheet. Consumers must
       tolerate and ignore it.
-    - `GET /api/v1/events` sends no CORS headers, so cross-origin browser reads are blocked
-      by the browser same-origin policy; the `/data/*.json` snapshots do send
-      `Access-Control-Allow-Origin: *`.
+    - `GET /api/v1/events` intentionally sends no CORS headers: the live endpoint is the
+      expensive path (sheet-backed function), so cross-origin browser consumers are
+      steered to the static `/data/*.json` snapshots, which send
+      `Access-Control-Allow-Origin: *`. Third-party apps that genuinely need live,
+      cross-origin reads should be served via a per-domain CORS allowlist added to this
+      endpoint in the future, not by opening it to `*`. Same-origin reads (the site
+      itself) and non-browser clients are unaffected.
     - Server errors return HTTP 500 with the internal error message in the body.
   version: 1.0.0
 servers:

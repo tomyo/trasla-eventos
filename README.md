@@ -25,7 +25,7 @@ Read [`openapi.yaml`](openapi.yaml) for the full schema; in short:
 - `phone` is a string or a number depending on how the cell was entered.
 - Every event object carries a stray `""` key (always `""`) from an empty trailing sheet column — tolerate and ignore it.
 - Dates are ISO 8601 UTC instants (`endsAt` may be `""`); `images` is one comma-separated string of Drive URLs.
-- `GET /api/v1/events` sends no CORS headers; use the `/data/*.json` snapshots for cross-origin browser reads.
+- `GET /api/v1/events` intentionally sends no CORS headers (it's the expensive, sheet-backed path): public/cross-origin consumers should fetch the static, CORS-open `/data/*.json` snapshots instead. If a third-party app later needs live cross-origin reads, the plan is a per-domain CORS allowlist on this endpoint — not `*`.
 - Server errors return HTTP 500 with `{"error": "<message>"}`.
 
 ## Development
