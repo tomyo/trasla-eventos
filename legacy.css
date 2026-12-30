@@ -392,6 +392,26 @@ hero-section [part="title"] strong {
   font-weight: bolder;
 }
 
+@media (orientation: landscape) {
+  hero-section > h1[part="title"] {
+    isolation: isolate;
+    position: relative;
+  }
+
+  hero-section > h1[part="title"]:before {
+    content: "";
+    top: -2rem;
+    bottom: -2rem;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(closest-side, #0000005c 35%, #0000);
+    width: min(100% + 10rem, 100vw);
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
 .font-title {
   font-size: calc(1.3rem + 1vw);
   font-weight: 500;
