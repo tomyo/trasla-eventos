@@ -1,15 +1,18 @@
 const DEBUG = false;
 const log = (...args) => DEBUG && console.log(...args);
 
+// Cache names derive from this: bump it to wipe every cache on the next service worker update.
+const VERSION = "2026-09-15";
+
 const CONFIG = {
-  VERSION: "2026-09-15",
+  VERSION,
   SHARE_TARGET: "/share-target",
 
   CACHE: {
-    APP: "static-2026-09-15",
-    RUNTIME: "runtime-2026-09-15",
-    SHEETS: "sheets-2026-09-15",
-    DRIVE: "drive-images-2026-09-15",
+    APP: `static-${VERSION}`,
+    RUNTIME: `runtime-${VERSION}`,
+    SHEETS: `sheets-${VERSION}`,
+    DRIVE: `drive-images-${VERSION}`,
     SHARE_TARGET: "/share-target",
   },
 
@@ -136,9 +139,10 @@ self.addEventListener("fetch", (event) => {
     return event.respondWith(handleRequest(request, "cache-first", CONFIG.CACHE.DRIVE));
   }
 
-  // Same-origin assets (JS, CSS, etc.) -> stale-while-revalidate
+  // Same-origin assets (JS, CSS, etc.) -> network-first, cached copy only as offline fallback,
+  // so a deploy is picked up on the first load instead of the second one
   if (url.origin === self.location.origin) {
-    return event.respondWith(handleRequest(request, "stale-while-revalidate", CONFIG.CACHE.RUNTIME));
+    return event.respondWith(handleRequest(request, "network-first", CONFIG.CACHE.RUNTIME));
   }
 });
 
@@ -453,13 +457,6 @@ async function handleRequest(request, strategy, cacheName, fallbackUrl) {
 
     if (isCacheableResponse(network, request)) {
       cache.put(request, network.clone());
-    }
-
-    if (strategy === "network-first") return network;
-
-    if (strategy === "stale-while-revalidate") {
-      if (cached) return cached;
-      return network;
     }
 
     return network;
