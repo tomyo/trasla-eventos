@@ -43,6 +43,12 @@ today-date-picker:not(:focus-within)[today]:after {
   display: grid;
 }
 
+#viewMore:has( > a.button:not(.seo-only)) {
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  width: 100%;
+  max-width: 60rem;
+}
+
 #viewMore > :not(.seo-only) {
   width: 100%;
   min-width: 15rem;
@@ -453,6 +459,12 @@ today-date-picker:not(:focus-within)[today]:after {
 #viewMore {
   gap: 1.5rem;
   display: grid;
+}
+
+#viewMore:has( > a.button:not(.seo-only)) {
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  width: 100%;
+  max-width: 60rem;
 }
 
 #viewMore > :not(.seo-only) {

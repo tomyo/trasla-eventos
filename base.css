@@ -429,6 +429,13 @@ today-date-picker {
   display: grid;
   gap: 1.5rem;
 
+  /* Event pages: related-event links as a chip row (same width as the old button), stacking on narrow screens */
+  &:has(> a.button:not(.seo-only)) {
+    width: 100%;
+    max-width: 60rem;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  }
+
   & > *:not(.seo-only) {
     display: flex;
     flex-flow: row nowrap;

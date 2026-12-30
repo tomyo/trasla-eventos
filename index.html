@@ -494,7 +494,8 @@
         <script>
           // Hide view all events button if on index page (that's all events page)
           const viewMoreEventsButton = document.querySelector("#viewMoreEvents");
-          viewMoreEventsButton.onclick = () => {
+          // Event pages replace the button with real links, so it may be absent
+          if (viewMoreEventsButton) viewMoreEventsButton.onclick = () => {
             if (document.querySelector("events-filter").allShown) {
               location.href = "/"; // Redirect to index page, usefull for slug based pages
               return;
@@ -506,6 +507,13 @@
           #viewMore {
             display: grid;
             gap: 1.5rem;
+
+            /* Event pages: related-event links as a chip row (same width as the old button), stacking on narrow screens */
+            &:has(> a.button:not(.seo-only)) {
+              width: 100%;
+              max-width: 60rem;
+              grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+            }
 
             >*:not(.seo-only) {
               display: flex;

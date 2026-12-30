@@ -7,6 +7,9 @@ customElements.define(
   "events-filter",
   class extends HTMLElement {
     connectedCallback() {
+      // Deep-linked date filter (/?startDate=…): apply now so the list never flashes unfiltered
+      if (new URLSearchParams(location.search).has("startDate")) return this.init();
+
       if (window.requestIdleCallback) {
         window.requestIdleCallback(() => this.init());
       } else {
@@ -31,9 +34,15 @@ customElements.define(
 
       if (this._noop) return this.finishInitialRender();
 
+      // Deep link /?startDate=YYYY-MM-DD (e.g. from single event pages): events from that date onwards
+      const urlStartDate = new URLSearchParams(location.search).get("startDate");
+      if (urlStartDate && /^\d{4}-\d{2}-\d{2}$/.test(urlStartDate)) {
+        this.formEl["startDate"].value = urlStartDate;
+      }
       if (!this.formEl["startDate"].value) {
         this._setStartDateToToday();
       }
+      this.querySelector("today-date-picker")?.updateState?.();
 
       this.formEl.addEventListener("input", this);
       this.formEl.addEventListener("submit", this);

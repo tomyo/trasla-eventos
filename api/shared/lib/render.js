@@ -317,11 +317,24 @@ export function renderEventPage(eventData, templateHtml, origin, now = new Date(
     );
     html = html.replace(/(?<openTag><form[^>]*>).*?(?<closeTag><\/form>)/is, () => ``);
     html = html.replace(/<div\s*slot="actions">[\s\S]*?<\/div>/i, "");
+
+    // The filter form is stripped above, so the "Ver más eventos" button cannot work here.
+    // Replace it with real links: same locality, from this date onwards, and all events.
+    const localityUrl = getLocalityUrl(eventData.locality, origin);
+    const eventDate = new Date(eventData.startsAt);
+    const startDate = formatLocalDate(eventDate);
+    const shortDate = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "numeric", timeZone: appConfig.eventTimeZone }).format(eventDate);
+    const linkIcon = /*html*/ `<svg-mask style="--src: url('/assets/icons/loica.svg'); --color: var(--color-light); width: 30px; height: 18px"></svg-mask>`;
+    html = html.replace(/<button\s+id="viewMoreEvents"[\s\S]*?<\/button>/i, () => /*html*/ `
+          <a class="button" part="locality" href="${localityUrl}">${linkIcon}Eventos en ${escapeHtml(eventData.locality)}</a>
+          <a class="button" part="from-date" href="/?startDate=${startDate}">${linkIcon}Eventos desde el ${shortDate}</a>
+          <a class="button" part="all" href="/">${linkIcon}Todos los eventos</a>`);
+
     html = html.replace(
       /(?<openTag><seo-block>)[\s\S]*?(?<closeTag><\/seo-block>)/is,
       (_, openTag, closeTag) => `${openTag}
-        <h2>${eventData.title}</h2>
-        <h3>En ${eventData.locality}</h3>
+        <h2>${escapeHtml(eventData.title)}</h2>
+        <h3>En <a href="${localityUrl}">${escapeHtml(eventData.locality)}</a></h3>
         <h3>El ${new Date(eventData.startsAt).toLocaleDateString("es-AR", { timeZone: appConfig.eventTimeZone })}</h3>
         <p>${eventData.description}</p>
       ${closeTag}`,
